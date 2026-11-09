@@ -10,6 +10,10 @@ export const getApiBaseUrl = () => {
   if (import.meta.env?.VITE_API_BASE_URL) {
     return import.meta.env.VITE_API_BASE_URL;
   }
+  // Di mode produksi (setelah npm run build), gunakan origin domain (Apache Reverse Proxy)
+  if (import.meta.env?.PROD && typeof window !== 'undefined' && window.location) {
+    return window.location.origin;
+  }
   if (typeof window !== 'undefined' && window.location) {
     const { protocol, hostname } = window.location;
     return `${protocol}//${hostname}:5000`;
