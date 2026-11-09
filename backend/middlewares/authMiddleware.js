@@ -7,9 +7,15 @@ dotenv.config();
 const JWT_SECRET = process.env.JWT_SECRET || 'supersecret_qc_dokumentasi_key_2026';
 
 export const authenticateToken = (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  // Mendukung token via Header (Bearer <token>) maupun Query Parameter (?token=<token>) untuk download file
-  const token = (authHeader && authHeader.split(' ')[1]) || req.query.token;
+  // Mendukung header Authorization standar, HTTP_AUTHORIZATION (dari Apache), atau x-access-token
+  const authHeader = req.headers['authorization'] || req.headers['http_authorization'] || req.headers['x-access-token'];
+  let token = null;
+
+  if (authHeader) {
+    token = authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : authHeader;
+  } else if (req.query?.token) {
+    token = req.query.token;
+  }
 
   if (!token) {
     return res.status(401).json({ code: 401, error: 'Token autentikasi tidak ditemukan' });

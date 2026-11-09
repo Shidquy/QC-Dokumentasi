@@ -1,7 +1,7 @@
 // src/hooks/useCustomerFiles.js
 import { useState, useEffect, useCallback } from 'react';
 import { getInitialCustomerFiles, CUSTOMER_FILES_STORAGE_KEY } from '../utils/constants';
-import { API_BASE_URL } from '../utils/api';
+import { API_BASE_URL, getAuthHeaders } from '../utils/api';
 import axios from 'axios';
 
 export function useCustomerFiles() {
@@ -59,10 +59,14 @@ export function useCustomerFiles() {
     }
 
     try {
-      const res = await axios.post(`${API_BASE_URL}/api/folders`, {
-        customer,
-        folderName: cleanName,
-      });
+      const res = await axios.post(
+        `${API_BASE_URL}/api/folders`,
+        {
+          customer,
+          folderName: cleanName,
+        },
+        { headers: getAuthHeaders() }
+      );
 
       if (res.data?.success && res.data.data) {
         const newFolder = res.data.data;
@@ -129,6 +133,7 @@ export function useCustomerFiles() {
 
     try {
       await axios.delete(`${API_BASE_URL}/api/files`, {
+        headers: getAuthHeaders(),
         data: {
           fileId,
           fileUrl: file?.url,
@@ -168,6 +173,7 @@ export function useCustomerFiles() {
 
     try {
       await axios.delete(`${API_BASE_URL}/api/folders`, {
+        headers: getAuthHeaders(),
         data: { customer, folder: folderName },
       });
       console.log('✅ Folder berhasil dihapus dari database dan server');
@@ -195,11 +201,15 @@ export function useCustomerFiles() {
     }
 
     try {
-      await axios.put(`${API_BASE_URL}/api/folders/rename`, {
-        customer,
-        oldName,
-        newName: cleanNewName,
-      });
+      await axios.put(
+        `${API_BASE_URL}/api/folders/rename`,
+        {
+          customer,
+          oldName,
+          newName: cleanNewName,
+        },
+        { headers: getAuthHeaders() }
+      );
       console.log('✅ Folder berhasil di-rename di database');
     } catch (error) {
       console.error('❌ Gagal rename folder di server:', error);

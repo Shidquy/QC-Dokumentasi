@@ -434,12 +434,16 @@ export default function CustomerDetail({
       formData.append("docType", docType);
       formData.append("file", file);
 
+      const token = localStorage.getItem("qc_auth_token") || "";
       try {
         const response = await axios.post(
           `${API_BASE_URL}/api/upload`,
           formData,
           {
-            headers: { "Content-Type": "multipart/form-data" },
+            headers: {
+              "Content-Type": "multipart/form-data",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
           },
         );
         const uploadedFile = response.data.file;
