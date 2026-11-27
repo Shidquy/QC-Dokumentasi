@@ -218,13 +218,20 @@ export default function Dashboard({
     setDeleteTargetId(id);
     setIsDeleteModalOpen(true);
   };
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (deleteTargetId) {
       const doc = documents.find((d) => d.id === deleteTargetId);
-      deleteDocument(deleteTargetId);
-      showToast(`Dokumen "${doc?.name || ""}" berhasil dihapus!`, "success");
-      setIsDeleteModalOpen(false);
-      setDeleteTargetId(null);
+      try {
+        await deleteDocument(deleteTargetId);
+        showToast(`Dokumen "${doc?.name || ""}" berhasil dihapus!`, "success");
+        setIsDeleteModalOpen(false);
+        setDeleteTargetId(null);
+      } catch (err) {
+        showToast(
+          err.response?.data?.error || err.message || "Gagal menghapus dokumen di server!",
+          "error",
+        );
+      }
     }
   };
 

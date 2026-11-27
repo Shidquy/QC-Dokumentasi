@@ -1,21 +1,10 @@
 // src/hooks/useCustomerFiles.js
 import { useState, useEffect, useCallback } from 'react';
-import { getInitialCustomerFiles, CUSTOMER_FILES_STORAGE_KEY } from '../utils/constants';
 import { API_BASE_URL, getAuthHeaders } from '../utils/api';
 import axios from 'axios';
 
 export function useCustomerFiles() {
-  const [customerFiles, setCustomerFiles] = useState(() => {
-    const stored = localStorage.getItem(CUSTOMER_FILES_STORAGE_KEY);
-    if (stored) {
-      try {
-        return JSON.parse(stored);
-      } catch {
-        return getInitialCustomerFiles();
-      }
-    }
-    return getInitialCustomerFiles();
-  });
+  const [customerFiles, setCustomerFiles] = useState({});
   const [loading, setLoading] = useState(false);
 
   // Fetch dari database MySQL melalui API backend
@@ -25,10 +14,9 @@ export function useCustomerFiles() {
       const res = await axios.get(`${API_BASE_URL}/api/folders`);
       if (res.data?.success && res.data.data) {
         setCustomerFiles(res.data.data);
-        localStorage.setItem(CUSTOMER_FILES_STORAGE_KEY, JSON.stringify(res.data.data));
       }
     } catch (err) {
-      console.warn('⚠️ Tidak dapat mengambil data customer files dari backend, menggunakan data lokal/cache:', err.message);
+      console.error('❌ Tidak dapat mengambil data customer files dari backend:', err.message);
     } finally {
       setLoading(false);
     }
@@ -58,38 +46,22 @@ export function useCustomerFiles() {
       return;
     }
 
-    try {
-      const res = await axios.post(
-        `${API_BASE_URL}/api/folders`,
-        {
-          customer,
-          folderName: cleanName,
-        },
-        { headers: getAuthHeaders() }
-      );
+    const res = await axios.post(
+      `${API_BASE_URL}/api/folders`,
+      {
+        customer,
+        folderName: cleanName,
+      },
+      { headers: getAuthHeaders() }
+    );
 
-      if (res.data?.success && res.data.data) {
-        const newFolder = res.data.data;
-        setCustomerFiles((prev) => ({
-          ...prev,
-          [customer]: [...(prev[customer] || []), newFolder],
-        }));
-        return;
-      }
-    } catch (err) {
-      console.error('Gagal membuat folder di server:', err);
+    if (res.data?.success && res.data.data) {
+      const newFolder = res.data.data;
+      setCustomerFiles((prev) => ({
+        ...prev,
+        [customer]: [...(prev[customer] || []), newFolder],
+      }));
     }
-
-    // Fallback lokal jika backend tidak terhubung
-    const fallbackFolder = {
-      id: `${customer}_${cleanName}_${Date.now()}`,
-      name: cleanName,
-      files: [],
-    };
-    setCustomerFiles((prev) => ({
-      ...prev,
-      [customer]: [...(prev[customer] || []), fallbackFolder],
-    }));
   };
 
   const addFile = (customer, folderName, fileData) => {
@@ -119,7 +91,6 @@ export function useCustomerFiles() {
         files: [newFile, ...(foldersCopy[folderIndex].files || [])],
       };
       updated[customer] = foldersCopy;
-      localStorage.setItem(CUSTOMER_FILES_STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
   };
@@ -131,21 +102,16 @@ export function useCustomerFiles() {
     const folder = folders.find((f) => f.name === folderName);
     const file = folder?.files.find((f) => f.id === fileId);
 
-    try {
-      await axios.delete(`${API_BASE_URL}/api/files`, {
-        headers: getAuthHeaders(),
-        data: {
-          fileId,
-          fileUrl: file?.url,
-          customer,
-          folder,
-          fileName: file?.name,
-        },
-      });
-      console.log('✅ File fisik dan metadata berhasil dihapus dari server');
-    } catch (error) {
-      console.error('❌ Gagal hapus file di server:', error);
-    }
+    await axios.delete(`${API_BASE_URL}/api/files`, {
+      headers: getAuthHeaders(),
+      data: {
+        fileId,
+        fileUrl: file?.url,
+        customer,
+        folder,
+        fileName: file?.name,
+      },
+    });
 
     setCustomerFiles((prev) => {
       const updated = { ...prev };
@@ -157,7 +123,6 @@ export function useCustomerFiles() {
         files: foldersCopy[folderIndex].files.filter((f) => f.id !== fileId),
       };
       updated[customer] = foldersCopy;
-      localStorage.setItem(CUSTOMER_FILES_STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
   };
@@ -171,24 +136,15 @@ export function useCustomerFiles() {
     }
     if (!window.confirm(`Hapus folder "${folderName}" beserta semua isinya?`)) return;
 
-    try {
-      await axios.delete(`${API_BASE_URL}/api/folders`, {
-        headers: getAuthHeaders(),
-        data: { customer, folder: folderName },
-      });
-      console.log('✅ Folder berhasil dihapus dari database dan server');
-    } catch (error) {
-      console.error('❌ Gagal hapus folder di server:', error);
-    }
-
-    setCustomerFiles((prev) => {
-      const updated = {
-        ...prev,
-        [customer]: (prev[customer] || []).filter((f) => f.name !== folderName),
-      };
-      localStorage.setItem(CUSTOMER_FILES_STORAGE_KEY, JSON.stringify(updated));
-      return updated;
+    await axios.delete(`${API_BASE_URL}/api/folders`, {
+      headers: getAuthHeaders(),
+      data: { customer, folder: folderName },
     });
+
+    setCustomerFiles((prev) => ({
+      ...prev,
+      [customer]: (prev[customer] || []).filter((f) => f.name !== folderName),
+    }));
   };
 
   const renameFolder = async (customer, oldName, newName) => {
@@ -200,20 +156,15 @@ export function useCustomerFiles() {
       return;
     }
 
-    try {
-      await axios.put(
-        `${API_BASE_URL}/api/folders/rename`,
-        {
-          customer,
-          oldName,
-          newName: cleanNewName,
-        },
-        { headers: getAuthHeaders() }
-      );
-      console.log('✅ Folder berhasil di-rename di database');
-    } catch (error) {
-      console.error('❌ Gagal rename folder di server:', error);
-    }
+    await axios.put(
+      `${API_BASE_URL}/api/folders/rename`,
+      {
+        customer,
+        oldName,
+        newName: cleanNewName,
+      },
+      { headers: getAuthHeaders() }
+    );
 
     setCustomerFiles((prev) => {
       const updated = { ...prev };
@@ -226,7 +177,6 @@ export function useCustomerFiles() {
         id: `${customer}_${cleanNewName}_${Date.now()}`,
       };
       updated[customer] = folders;
-      localStorage.setItem(CUSTOMER_FILES_STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
   };

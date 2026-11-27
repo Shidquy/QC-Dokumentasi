@@ -111,15 +111,19 @@ export default function ListDQC({
       showToast('Part number wajib diisi!', 'error');
       return;
     }
-    if (editingDoc) {
-      await updateDocument(editingDoc.id, { ...formData, name: formData.name.trim() });
-      showToast(`Part "${formData.name}" berhasil diperbarui!`, 'success');
-    } else {
-      await addDocument({ ...formData, name: formData.name.trim() });
-      showToast(`Part "${formData.name}" berhasil ditambahkan!`, 'success');
+    try {
+      if (editingDoc) {
+        await updateDocument(editingDoc.id, { ...formData, name: formData.name.trim() });
+        showToast(`Part "${formData.name}" berhasil diperbarui!`, 'success');
+      } else {
+        await addDocument({ ...formData, name: formData.name.trim() });
+        showToast(`Part "${formData.name}" berhasil ditambahkan!`, 'success');
+      }
+      setIsFormModalOpen(false);
+      resetForm();
+    } catch (err) {
+      showToast(err.response?.data?.error || err.message || 'Gagal menyimpan data ke server!', 'error');
     }
-    setIsFormModalOpen(false);
-    resetForm();
   };
   const handleDeleteClick = (id) => {
     setDeleteTargetId(id);
@@ -128,10 +132,14 @@ export default function ListDQC({
   const handleConfirmDelete = async () => {
     if (deleteTargetId) {
       const doc = documents.find(d => d.id === deleteTargetId);
-      await deleteDocument(deleteTargetId);
-      showToast(`Part "${doc?.name || ''}" berhasil dihapus!`, 'success');
-      setIsDeleteModalOpen(false);
-      setDeleteTargetId(null);
+      try {
+        await deleteDocument(deleteTargetId);
+        showToast(`Part "${doc?.name || ''}" berhasil dihapus!`, 'success');
+        setIsDeleteModalOpen(false);
+        setDeleteTargetId(null);
+      } catch (err) {
+        showToast(err.response?.data?.error || err.message || 'Gagal menghapus data di server!', 'error');
+      }
     }
   };
 

@@ -504,20 +504,28 @@ export default function CustomerDetail({
     }
   };
 
-  const handleAddFolder = () => {
+  const handleAddFolder = async () => {
     if (!newFolderName.trim()) {
       alert("Masukkan nama folder!");
       return;
     }
-    addFolder(customer, newFolderName.trim());
-    setShowAddFolderModal(false);
-    setNewFolderName("");
+    try {
+      await addFolder(customer, newFolderName.trim());
+      setShowAddFolderModal(false);
+      setNewFolderName("");
+    } catch (err) {
+      alert(err.response?.data?.error || err.message || "Gagal membuat folder di server!");
+    }
   };
 
   // ─── DELETE PER FILE ──────────────────────────────
-  const handleDeleteFile = (folderName, fileId, fileName) => {
+  const handleDeleteFile = async (folderName, fileId, fileName) => {
     if (window.confirm(`Hapus file "${fileName}"?`)) {
-      deleteFile(customer, folderName, fileId);
+      try {
+        await deleteFile(customer, folderName, fileId);
+      } catch (err) {
+        alert(err.response?.data?.error || err.message || "Gagal menghapus file di server!");
+      }
     }
   };
 
@@ -550,16 +558,27 @@ export default function CustomerDetail({
     setIsDeleteMultipleModal(true);
   };
 
-  const confirmDeleteMultiple = () => {
+  const confirmDeleteMultiple = async () => {
     const filesToDelete = filteredFiles.filter((f) =>
       selectedFiles.includes(f.id),
     );
-    filesToDelete.forEach((file) => {
-      deleteFile(customer, file.folderName, file.id);
-    });
+    let successCount = 0;
+    const errors = [];
+    for (const file of filesToDelete) {
+      try {
+        await deleteFile(customer, file.folderName, file.id);
+        successCount++;
+      } catch (err) {
+        errors.push(`${file.name} (${err.response?.data?.error || err.message})`);
+      }
+    }
     setSelectedFiles([]);
     setIsDeleteMultipleModal(false);
-    alert(`✅ Berhasil menghapus ${filesToDelete.length} file`);
+    if (errors.length > 0) {
+      alert(`✅ Berhasil menghapus ${successCount} dari ${filesToDelete.length} file.\n❌ Gagal: ${errors.join(", ")}`);
+    } else {
+      alert(`✅ Berhasil menghapus ${successCount} file`);
+    }
   };
 
   // ─── FOLDER CUSTOM SAJA ────────────────────────────

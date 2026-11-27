@@ -15,7 +15,6 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const checkAuth = async () => {
       const storedToken = localStorage.getItem(TOKEN_KEY);
-      const storedUser = localStorage.getItem(AUTH_STORAGE_KEY);
 
       if (storedToken) {
         try {
@@ -29,17 +28,14 @@ export function AuthProvider({ children }) {
             return;
           }
         } catch {
-          // Token expired or server unreachable
+          // Token expired, tidak valid, atau server tidak dapat dihubungi
         }
       }
 
-      if (storedUser) {
-        try {
-          setUser(JSON.parse(storedUser));
-        } catch {
-          setUser(null);
-        }
-      }
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+      setUser(null);
+      setToken(null);
       setLoading(false);
     };
 
@@ -61,35 +57,23 @@ export function AuthProvider({ children }) {
         setToken(receivedToken);
         return { success: true };
       }
+
+      return {
+        success: false,
+        error: res.data?.error || 'Login gagal!',
+      };
     } catch (err) {
-      // Jika server merespon dengan error 400/401 (kredensial salah)
       if (err.response && (err.response.status === 401 || err.response.status === 400)) {
         return {
           success: false,
           error: err.response.data?.error || 'Username atau password salah!',
         };
       }
-      console.warn('API backend tidak merespons, mencoba fallback kredensial lokal:', err.message);
+      return {
+        success: false,
+        error: err.response?.data?.error || 'Tidak dapat terhubung ke server. Pastikan backend dan database aktif.',
+      };
     }
-
-    // Fallback offline credentials (jika backend tidak aktif/terkoneksi)
-    if (username === 'admin' && password === 'admin123') {
-      const userData = { username, name: 'Administrator', role: 'admin' };
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(userData));
-      setUser(userData);
-      return { success: true };
-    }
-    if (username === 'guest' && password === 'guest123') {
-      const userData = { username, name: 'Guest', role: 'guest' };
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(userData));
-      setUser(userData);
-      return { success: true };
-    }
-
-    return {
-      success: false,
-      error: 'Username atau password salah!',
-    };
   };
 
   const logout = () => {
